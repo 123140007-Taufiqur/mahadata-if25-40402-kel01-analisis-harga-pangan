@@ -18,5 +18,4 @@ __all__ = [
     "run_app",
 ]
 
-if __name__ == "__main__":
-    run_app()
+run_app()
