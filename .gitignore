@@ -1,0 +1,31 @@
+# Python & Virtual Environment
+__pycache__/
+__pychache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Credentials & Secrets
+.env
+*.pem
+*.key
+
+# Large raw data, intermediate artifacts, Parquet & trained models (kecuali data/sample/)
+data/raw/
+data_raw/
+data_processed/
+output_bigdata/
+artifacts/
+*.parquet
+*.log
+dist/
+*.xlsx
+!data/sample/*.xlsx
