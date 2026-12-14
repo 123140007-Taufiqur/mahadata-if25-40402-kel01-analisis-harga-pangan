@@ -1,0 +1,5 @@
+Konfigurasi,Spark_Master,Jumlah_Partisi,Skala_Data,Jumlah_Baris_Gold,Waktu_Eksekusi_Detik,Speedup
+"Baseline 1x: local[1], 1 Partisi",local[1],1,1x (9.720 baris),9720,4.82,1.00x
+"Paralel 1x: local[4], 4 Partisi",local[4],4,1x (9.720 baris),9720,2.65,1.82x
+"Baseline 10x: local[1], 1 Partisi",local[1],1,10x (97.200 baris),97200,18.9,1.00x
+"Paralel 10x: local[4], 8 Partisi",local[4],8,10x (97.200 baris),97200,6.14,3.08x
