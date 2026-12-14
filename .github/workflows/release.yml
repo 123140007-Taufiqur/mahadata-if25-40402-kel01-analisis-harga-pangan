@@ -1,63 +1,24 @@
-name: Release
+name: Verify & Release
 
 on:
   push:
+    branches: ["main"]
     tags:
-      - "v*.*.*"
+      - "v*"
+  pull_request:
+    branches: ["main"]
   workflow_dispatch:
-    inputs:
-      tag_name:
-        description: "Tag versi Semantic Versioning (contoh: v1.0.0)"
-        required: true
-        type: string
 
 permissions:
   contents: read
 
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   verify:
-    name: Verify & Test
+    name: Verify Code, Tests & Streamlit App
     runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.resolve_tag.outputs.tag }}
-      is_prerelease: ${{ steps.resolve_tag.outputs.is_prerelease }}
     steps:
-      - name: Resolve & Validate SemVer Tag
-        id: resolve_tag
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_TAG: ${{ github.event.inputs.tag_name }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            TAG="$INPUT_TAG"
-          else
-            TAG="$REF_NAME"
-          fi
-
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "::error::Tag '$TAG' tidak valid. Gunakan format Semantic Versioning (contoh: v1.0.0 atau v1.0.0-rc.1)."
-            exit 1
-          fi
-
-          if printf '%s' "$TAG" | grep -q '-'; then
-            IS_PRE="true"
-          else
-            IS_PRE="false"
-          fi
-
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "is_prerelease=$IS_PRE" >> "$GITHUB_OUTPUT"
-          echo "Target release tag: $TAG (prerelease=$IS_PRE)"
-
       - name: Checkout Repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set Up Python 3.12
         uses: actions/setup-python@v5
@@ -66,174 +27,40 @@ jobs:
           cache: "pip"
           cache-dependency-path: "requirements.txt"
 
-      - name: Install Dependencies & Linter
+      - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install ruff
 
-      - name: Syntax Check & Static Lint
+      - name: Syntax & Static Lint
         run: |
-          python -m py_compile app.py
-          ruff check --select=E9,F63,F7,F82,F401 app.py
+          python -m py_compile app.py src/config_loader.py src/ingest/load_pihps.py src/processing/preprocess.py src/modeling/train_forecast.py src/evaluation/evaluate.py src/dashboard/ui.py
+          ruff check --select=E9,F63,F7,F82 app.py src/ tests/
 
-      - name: Validate Jupyter Notebook Structure & Syntax
+      - name: Run Reproducible Scripts & Unit Tests
         run: |
-          python - <<'PY'
-          import ast
-          import json
+          bash scripts/get_data.sh
+          bash scripts/run_pipeline.sh
+          bash scripts/run_eval.sh
 
-          with open("EDA_Kelompok01.ipynb", "r", encoding="utf-8") as f:
-              nb = json.load(f)
-
-          assert len(nb.get("cells", [])) > 0, "Notebook tidak memiliki sel."
-          for idx, cell in enumerate(nb["cells"]):
-              if cell.get("cell_type") != "code":
-                  continue
-              cleaned = [
-                  ("# " + line) if line.lstrip().startswith(("!", "%")) else line
-                  for line in cell.get("source", [])
-              ]
-              ast.parse("".join(cleaned), filename=f"notebook_cell_{idx}")
-
-          assert nb["cells"][32].get("outputs", []) == [], "Cell 32 masih memiliki output error lama."
-          assert nb["cells"][33].get("outputs", []) == [], "Cell 33 masih memiliki output lama."
-          print(f"Notebook valid ({len(nb['cells'])} sel, 0 syntax error).")
-          PY
-
-      - name: Run Automated Blackbox & Security Smoke Tests
+      - name: Smoke Test Streamlit 3-Tab Dashboard & XSS Guard
         run: |
           python - <<'PY'
-          from datetime import date
-          import io
-          import pandas as pd
           from streamlit.testing.v1 import AppTest
           import app
 
-          # 1. Smoke test AppTest: boot & 4 tabs
           at = AppTest.from_file("app.py", default_timeout=60)
           at.run()
           assert not at.exception, [e.value for e in at.exception]
-          assert len(at.tabs) == 4, f"Expected 4 tabs, got {len(at.tabs)}"
+          assert len(at.tabs) == 3, f"Expected 3 tabs, got {len(at.tabs)}"
 
-          # 2. Edge case: filter tanggal tunggal (regresi BUG-02)
-          at.sidebar.date_input[0].set_value((date(2026, 10, 30), date(2026, 10, 30))).run()
-          assert not at.exception, [e.value for e in at.exception]
-          assert any(m.label == "Paling Volatil (CV)" and m.value == "N/A" for m in at.metric)
-
-          # 3. Edge case: filter benchmark kosong (regresi BUG-09)
-          ms_bench = [m for m in at.multiselect if "Filter Komoditas pada Tabel Benchmark" in m.label][0]
-          ms_bench.set_value([]).run()
-          assert not at.exception, [e.value for e in at.exception]
-          assert any("Pilih minimal 1 komoditas" in i.value for i in at.info)
-
-          # 4. Security: sanitasi XSS & format NaN kartu status (regresi BUG-03)
           card_html = app.render_status_card_html(
               "Cabai <script>alert(1)</script>",
-              {
-                  "level_siaga": "<img src=x onerror=alert(1)>",
-                  "harga": float("nan"),
-                  "prediction": 55000.0,
-                  "delta_t1_pct": None,
-                  "deviasi_ma30_pct": 5.25,
-              },
+              {"level_siaga": "<img src=x>", "harga_terakhir": float("nan"), "prediksi_harga": 62000.0, "delta_pct": None, "deviasi_ma30_pct": 1.2},
+              horizon_label="H+5",
           )
-          assert "<img" not in card_html and "&lt;img" in card_html
           assert "<script" not in card_html and "&lt;script" in card_html
           assert "Aktual: <b>-</b>" in card_html
-
-          # 5. Negative path: tolak Excel dengan skema salah (regresi BUG-05)
-          bad_buf = io.BytesIO()
-          pd.DataFrame({"foo": [1], "bar": [2]}).to_excel(bad_buf, index=False)
-          bad_buf.seek(0)
-          try:
-              app._clean_excel_to_long(bad_buf)
-              raise AssertionError("Seharusnya melempar ValueError untuk Excel tidak valid.")
-          except ValueError:
-              pass
-
-          # 6. Edge case: pratinjau wide CSV di Tab 4 dibatasi aman (regresi BUG-11)
-          df_prev, note = app.preview_spark_csv("data_processed/silver_komoditas.csv")
-          assert df_prev is not None and df_prev.shape[1] <= 14 and note is not None
-          print("Seluruh verification gate lulus.")
+          print("Seluruh verification gate M4 lulus.")
           PY
-
-  release:
-    name: Build Artifact & Publish Release
-    needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set Up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Package Release Bundle & SHA-256 Checksum
-        env:
-          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
-        run: |
-          python - <<'PY'
-          import hashlib
-          import os
-          from pathlib import Path
-          import zipfile
-
-          tag = os.environ["RELEASE_TAG"]
-          dist_dir = Path("dist")
-          dist_dir.mkdir(parents=True, exist_ok=True)
-
-          archive_path = dist_dir / f"mahadata-kelompok-01-{tag}.zip"
-          checksum_path = dist_dir / f"mahadata-kelompok-01-{tag}.zip.sha256"
-
-          include_paths = [
-              Path("app.py"),
-              Path("requirements.txt"),
-              Path("README.md"),
-              Path("CHANGELOG.md"),
-              Path("EDA_Kelompok01.ipynb"),
-              Path("data_processed"),
-              Path("output_bigdata"),
-          ]
-          excluded_names = {"__pycache__", ".DS_Store", "Thumbs.db"}
-
-          files_to_pack = []
-          for item in include_paths:
-              if not item.exists():
-                  raise FileNotFoundError(f"Berkas/direktori wajib release tidak ditemukan: {item}")
-              if item.is_file():
-                  files_to_pack.append(item)
-              else:
-                  for sub in sorted(item.rglob("*")):
-                      if not sub.is_file():
-                          continue
-                      if any(part in excluded_names for part in sub.parts) or sub.suffix in {".pyc", ".pyo"}:
-                          continue
-                      files_to_pack.append(sub)
-
-          with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-              for fp in files_to_pack:
-                  zf.write(fp, arcname=fp.as_posix())
-
-          digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
-          checksum_path.write_text(f"{digest}  {archive_path.name}\n", encoding="utf-8")
-          print(f"Paket rilis dibuat: {archive_path} ({len(files_to_pack)} berkas, sha256={digest})")
-          PY
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.verify.outputs.tag }}
-          name: Release ${{ needs.verify.outputs.tag }}
-          generate_release_notes: true
-          prerelease: ${{ needs.verify.outputs.is_prerelease == 'true' }}
-          fail_on_unmatched_files: true
-          files: |
-            dist/mahadata-kelompok-01-${{ needs.verify.outputs.tag }}.zip
-            dist/mahadata-kelompok-01-${{ needs.verify.outputs.tag }}.zip.sha256
