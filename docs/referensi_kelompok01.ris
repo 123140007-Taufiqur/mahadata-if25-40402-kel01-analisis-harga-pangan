@@ -1,0 +1,93 @@
+TY  - COMP
+TI  - Apache Spark & MLlib documentation (Versi 3.5/4.0)
+AU  - Apache Software Foundation
+PY  - 2024
+PB  - Apache Software Foundation
+UR  - https://spark.apache.org/docs/latest/
+ER  - 
+
+TY  - DATA
+TI  - Pusat Informasi Harga Pangan Strategis (PIHPS) Nasional: Harga harian cabai dan bawang Provinsi Lampung 2017-2026
+AU  - Bank Indonesia
+PY  - 2026
+PB  - Bank Indonesia
+UR  - https://www.bi.go.id/hargapangan
+ER  - 
+
+TY  - BOOK
+TI  - Forecasting: Principles and practice
+AU  - Hyndman, Rob J.
+AU  - Athanasopoulos, George
+PY  - 2021
+ET  - 3rd ed.
+PB  - OTexts
+UR  - https://otexts.com/fpp3/
+ER  - 
+
+TY  - JOUR
+TI  - MLlib: Machine learning in Apache Spark
+AU  - Meng, Xiangrui
+AU  - Bradley, Joseph
+AU  - Yavuz, Burak
+AU  - Sparks, Evan
+AU  - Venkataraman, Shivaram
+AU  - Liu, Davies
+AU  - Freeman, Jeremy
+AU  - Tsai, DB
+AU  - Amde, Manish
+AU  - Owen, Sean
+AU  - Xin, Doris
+AU  - Xin, Reynold
+AU  - Franklin, Michael J.
+AU  - Zadeh, Reza
+AU  - Zaharia, Matei
+AU  - Talwalkar, Ameet
+JO  - Journal of Machine Learning Research
+VL  - 17
+IS  - 34
+SP  - 1
+EP  - 7
+PY  - 2016
+UR  - https://jmlr.org/papers/v17/15-237.html
+ER  - 
+
+TY  - STAT
+TI  - Undang-Undang Republik Indonesia Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi
+AU  - Republik Indonesia
+PY  - 2022
+PB  - Lembaran Negara RI Tahun 2022 Nomor 196
+ER  - 
+
+TY  - COMP
+TI  - Streamlit documentation: Build and deploy data apps in Python
+AU  - Streamlit Inc.
+PY  - 2025
+PB  - Snowflake Inc.
+UR  - https://docs.streamlit.io/
+ER  - 
+
+TY  - JOUR
+TI  - Apache Spark: A unified engine for big data processing
+AU  - Zaharia, Matei
+AU  - Xin, Reynold S.
+AU  - Wendell, Patrick
+AU  - Das, Tathagata
+AU  - Armbrust, Michael
+AU  - Dave, Ankur
+AU  - Meng, Xiangrui
+AU  - Rosen, Josh
+AU  - Venkataraman, Shivaram
+AU  - Franklin, Michael J.
+AU  - Ghodsi, Ali
+AU  - Gonzalez, Joseph
+AU  - Shenker, Scott
+AU  - Stoica, Ion
+JO  - Communications of the ACM
+VL  - 59
+IS  - 11
+SP  - 56
+EP  - 65
+PY  - 2016
+DO  - 10.1145/2934664
+UR  - https://doi.org/10.1145/2934664
+ER  - 
